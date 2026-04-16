@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>CRM PRO</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #0f172a;
+    color: white;
+    padding: 20px;
+}
+
+h1 {
+    text-align: center;
+}
+
+.container {
+    display: flex;
+    gap: 20px;
+}
+
+/* 🔥 CAIXAS PADRÃO */
+.box {
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 10px;
+    width: 50%;
+}
+
+/* 🔥 CAIXA CLIENTES TRAVADA */
+.clientes-box {
+    height: 400px; /* tamanho fixo */
+    display: flex;
+    flex-direction: column;
+}
+
+/* 🔥 LISTA COM SCROLL INTERNO */
+.lista-scroll {
+    flex: 1;
+    overflow-y: auto;
+    margin-top: 10px;
+}
+
+/* 🎨 SCROLL BONITO */
+.lista-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.lista-scroll::-webkit-scrollbar-thumb {
+    background: #22c55e;
+    border-radius: 10px;
+}
+
+input, textarea, button {
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px;
+    border-radius: 6px;
+    border: none;
+}
+
+button {
+    background: #22c55e;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.cliente {
+    background: #334155;
+    padding: 10px;
+    margin-top: 10px;
+    cursor: pointer;
+}
+
+.obs {
+    background: #475569;
+    padding: 8px;
+    margin-top: 5px;
+    border-radius: 5px;
+    font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>📊 CRM PRO</h1>
+
+<div class="container">
+
+<!-- CADASTRO -->
+<div class="box">
+    <h3>Novo Cliente</h3>
+
+    <input id="nome" placeholder="Nome">
+    <input id="telefone" placeholder="Telefone">
+    <input id="email" placeholder="Email">
+    <textarea id="obsPrincipal" placeholder="Observação principal"></textarea>
+
+    <button onclick="salvarCliente()">Salvar Cliente</button>
+</div>
+
+<!-- CLIENTES COM SCROLL FIXO -->
+<div class="box clientes-box">
+    <h3>Clientes</h3>
+    <div id="listaClientes" class="lista-scroll"></div>
+</div>
+
+</div>
+
+<!-- DETALHES -->
+<div class="box" style="margin-top:20px;">
+    <h3>Detalhes do Cliente</h3>
+
+    <div id="detalhes"></div>
+
+    <textarea id="novaObs" placeholder="Nova observação"></textarea>
+    <button onclick="adicionarObs()">Adicionar Observação</button>
+
+    <button onclick="addStatus('Fechou venda')">💰 Fechou</button>
+    <button onclick="addStatus('Não atendeu')">📵 Não atendeu</button>
+    <button onclick="addStatus('Agendado')">⏰ Agendado</button>
+
+    <div id="historico"></div>
+</div>
+
+<script>
+
+// SAFE INIT
+let clientes = [];
+
+try {
+    const data = JSON.parse(localStorage.getItem("clientes"));
+    if (Array.isArray(data)) clientes = data;
+} catch {
+    localStorage.removeItem("clientes");
+}
+
+let clienteAtual = null;
+
+// SALVAR
+function salvarCliente() {
+    const nome = document.getElementById("nome").value.trim();
+    if (!nome) return alert("Digite o nome");
+
+    const cliente = {
+        id: Date.now(),
+        nome,
+        telefone: document.getElementById("telefone").value,
+        email: document.getElementById("email").value,
+        obsPrincipal: document.getElementById("obsPrincipal").value,
+        historico: []
+    };
+
+    clientes.push(cliente);
+    salvarLocal();
+    renderClientes();
+
+    alert("Salvo!");
+
+    document.getElementById("nome").value = "";
+    document.getElementById("telefone").value = "";
+    document.getElementById("email").value = "";
+    document.getElementById("obsPrincipal").value = "";
+}
+
+// LISTAR
+function renderClientes() {
+    const lista = document.getElementById("listaClientes");
+    lista.innerHTML = "";
+
+    clientes.forEach(c => {
+        const div = document.createElement("div");
+        div.className = "cliente";
+        div.innerText = c.nome;
+        div.onclick = () => selecionarCliente(c.id);
+        lista.appendChild(div);
+    });
+}
+
+// SELECIONAR
+function selecionarCliente(id) {
+    clienteAtual = clientes.find(c => c.id === id);
+
+    document.getElementById("detalhes").innerHTML = `
+        <p><b>${clienteAtual.nome}</b></p>
+        <p>${clienteAtual.telefone}</p>
+        <p>${clienteAtual.email}</p>
+        <p>${clienteAtual.obsPrincipal}</p>
+    `;
+
+    renderHistorico();
+}
+
+// OBS
+function adicionarObs() {
+    if (!clienteAtual) return alert("Selecione um cliente");
+
+    const texto = document.getElementById("novaObs").value.trim();
+    if (!texto) return;
+
+    salvarHistorico(texto);
+    document.getElementById("novaObs").value = "";
+}
+
+function addStatus(status) {
+    if (!clienteAtual) return alert("Selecione um cliente");
+    salvarHistorico("STATUS: " + status);
+}
+
+function salvarHistorico(texto) {
+    const data = new Date().toLocaleString();
+
+    clienteAtual.historico.push({ texto, data });
+
+    salvarLocal();
+    renderHistorico();
+}
+
+// HISTÓRICO
+function renderHistorico() {
+    const div = document.getElementById("historico");
+    div.innerHTML = "<h4>Histórico:</h4>";
+
+    clienteAtual.historico.slice().reverse().forEach(o => {
+        div.innerHTML += `
+            <div class="obs">
+                <b>${o.data}</b><br>${o.texto}
+            </div>
+        `;
+    });
+}
+
+// STORAGE
+function salvarLocal() {
+    localStorage.setItem("clientes", JSON.stringify(clientes));
+}
+
+// INIT
+renderClientes();
+
+</script>
+
+</body>
+</html>
